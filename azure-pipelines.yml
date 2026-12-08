@@ -1,0 +1,85 @@
+# CI pipeline: build -> unit tests -> docker build -> tag -> push to Docker Hub
+trigger:
+  branches:
+    include:
+      - main
+
+pr: none
+
+variables:
+  pythonVersion: '3.12'
+  # Назва Service Connection до Docker Hub (Project settings -> Service connections)
+  dockerRegistryServiceConnection: 'dockerhub-connection'
+  # <логін_DockerHub>/<назва_репозиторію>
+  imageName: 'sasharge/items-api'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  # a. Збирання проєкту
+  - stage: Build
+    displayName: 'Build'
+    jobs:
+      - job: Build
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '$(pythonVersion)'
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -r requirements.txt
+            displayName: 'Install dependencies'
+          - script: python -m compileall -q app
+            displayName: 'Compile sources'
+
+  # b. Запуск unit-тестів
+  - stage: Test
+    displayName: 'Unit tests'
+    dependsOn: Build
+    jobs:
+      - job: Test
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '$(pythonVersion)'
+          - script: pip install -r requirements-dev.txt
+            displayName: 'Install dev dependencies'
+          - script: python -m pytest -v --junitxml=test-results.xml
+            displayName: 'Run pytest'
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: 'test-results.xml'
+              testRunTitle: 'Unit tests'
+
+  # c, d, e. Збирання Docker-образу, теги, публікація в Docker Hub
+  - stage: Docker
+    displayName: 'Docker build & push'
+    dependsOn: Test
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: Docker
+        steps:
+          - task: Docker@2
+            displayName: 'Login to Docker Hub'
+            inputs:
+              command: login
+              containerRegistry: '$(dockerRegistryServiceConnection)'
+
+          - script: docker build -t $(imageName):$(Build.BuildId) .
+            displayName: 'Build Docker image'
+
+          - script: docker tag $(imageName):$(Build.BuildId) $(imageName):latest
+            displayName: 'Tag Docker image (latest)'
+
+          - script: docker push --all-tags $(imageName)
+            displayName: 'Push Docker image to Docker Hub'
+
+          - task: Docker@2
+            displayName: 'Logout'
+            condition: always()
+            inputs:
+              command: logout
+              containerRegistry: '$(dockerRegistryServiceConnection)'

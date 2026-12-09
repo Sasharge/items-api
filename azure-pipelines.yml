@@ -7,14 +7,16 @@ trigger:
 pr: none
 
 variables:
-  pythonVersion: '3.12'
-  # Назва Service Connection до Docker Hub (Project settings -> Service connections)
+  # Python на self-hosted агенті (Windows)
+  python: 'py -3.12'
+  # Назва Service Connection до Docker Hub
   dockerRegistryServiceConnection: 'dockerhub-connection'
-  # <логін_DockerHub>/<назва_репозиторію>
   imageName: 'sasharge/items-api'
 
+# Self-hosted агент (пул Default). Після отримання безкоштовного
+# Microsoft-hosted агента можна замінити на:  vmImage: 'ubuntu-latest'
 pool:
-  vmImage: 'ubuntu-latest'
+  name: 'Default'
 
 stages:
   # a. Збирання проєкту
@@ -23,14 +25,9 @@ stages:
     jobs:
       - job: Build
         steps:
-          - task: UsePythonVersion@0
-            inputs:
-              versionSpec: '$(pythonVersion)'
-          - script: |
-              python -m pip install --upgrade pip
-              pip install -r requirements.txt
+          - script: $(python) -m pip install -r requirements.txt
             displayName: 'Install dependencies'
-          - script: python -m compileall -q app
+          - script: $(python) -m compileall -q app
             displayName: 'Compile sources'
 
   # b. Запуск unit-тестів
@@ -40,12 +37,9 @@ stages:
     jobs:
       - job: Test
         steps:
-          - task: UsePythonVersion@0
-            inputs:
-              versionSpec: '$(pythonVersion)'
-          - script: pip install -r requirements-dev.txt
+          - script: $(python) -m pip install -r requirements-dev.txt
             displayName: 'Install dev dependencies'
-          - script: python -m pytest -v --junitxml=test-results.xml
+          - script: $(python) -m pytest -v --junitxml=test-results.xml
             displayName: 'Run pytest'
           - task: PublishTestResults@2
             condition: succeededOrFailed()

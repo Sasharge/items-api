@@ -1,0 +1,62 @@
+# Основний CI workflow: збирання + тести, потім Docker-образ (reusable workflow)
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'bugfix/**'
+    # Зміни лише в docs/ або README.md не запускають CI
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build-n-test:
+    name: build-n-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Build (compile sources)
+        run: python -m compileall -q app
+
+      - name: Run unit tests
+        run: python -m pytest -v --junitxml=test-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_id }}
+          path: test-results.xml
+          retention-days: 7
+
+  docker-pack-n-push:
+    name: docker-pack-n-push
+    needs: build-n-test
+    uses: ./.github/workflows/docker-pack-n-push.yml
+    with:
+      repository: ${{ vars.DOCKERHUB_REPOSITORY || 'sasharge/items-api' }}
+      tag: latest
+      # У Docker Hub публікуємо тільки з main, для інших гілок - артефакт
+      push: ${{ github.ref == 'refs/heads/main' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

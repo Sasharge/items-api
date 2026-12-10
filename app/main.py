@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(
     title="Items API",
-    description="Простий REST API з CRUD-операціями для сутності Item (ЛР1, CI/CD).",
+    description="REST API з CRUD-операціями для сутності Item (ЛР1, CI/CD).",
     version="1.0.0",
 )
 

@@ -84,6 +84,9 @@ Pipeline (`azure-pipelines.yml`) запускається автоматично
 1. **Build** — встановлення залежностей і збирання проєкту;
 2. **Unit tests** — запуск pytest і публікація результатів тестів;
 3. **Docker build & push** — збирання Docker-образу, присвоєння тегів (`<BuildId>` і `latest`) та публікація в Docker Hub.
+
+
+CI також налаштовано в GitHub Actions (.github/workflows).
 ## Автор
 
 Безверхній Олександр, група КС-42
